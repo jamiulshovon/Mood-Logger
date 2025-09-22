@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mood Logger</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      body {
+        font-family: "Inter", sans-serif;
+        background-color: #f3f4f6;
+      }
+
+      .emoji-button {
+        transition: transform 0.2s, box-shadow 0.2s;
+        cursor: pointer;
+        user-select: none;
+        -webkit-user-drag: none;
+        -khtml-user-drag: none;
+        -moz-user-drag: none;
+        -o-user-drag: none;
+        user-drag: none;
+      }
+
+      .emoji-button:hover {
+        transform: scale(1.1);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      }
+
+      .mood-icon {
+        font-size: 2.5rem;
+      }
+
+      .fade-in {
+        animation: fadeIn 0.5s ease-in-out;
+      }
+
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .mood-count {
+        transition: all 0.3s ease;
+      }
+    </style>
+  </head>
+  <body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+    <div class="bg-white p-6 rounded-3xl shadow-2xl max-w-2xl w-full">
+      <h1 class="text-3xl font-bold text-center text-gray-800 mb-6">
+        Mood Logger
+      </h1>
+
+      <div id="mood-selector" class="flex flex-col items-center mb-8">
+        <h2 class="text-xl font-semibold text-gray-700 mb-4">
+          How are you feeling today?
+        </h2>
+        <div class="flex space-x-6">
+          <button
+            data-mood="Happy"
+            class="emoji-button p-4 bg-yellow-100 rounded-full hover:bg-yellow-200"
+          >
+            <span class="text-4xl">😊</span>
+          </button>
+          <button
+            data-mood="Neutral"
+            class="emoji-button p-4 bg-gray-100 rounded-full hover:bg-gray-200"
+          >
+            <span class="text-4xl">😐</span>
+          </button>
+          <button
+            data-mood="Sad"
+            class="emoji-button p-4 bg-red-100 rounded-full hover:bg-red-200"
+          >
+            <span class="text-4xl">😞</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-6">
+        <!-- Mood Statistics Section -->
+        <div id="mood-stats" class="bg-gray-50 p-5 rounded-xl shadow-inner">
+          <h3 class="text-lg font-semibold text-gray-700 mb-3">Mood Stats</h3>
+          <div class="flex items-center space-x-4 mb-3">
+            <span class="text-3xl">😊</span>
+            <span
+              id="happy-count"
+              class="text-2xl font-bold text-yellow-600 mood-count"
+              >0</span
+            >
+          </div>
+          <div class="flex items-center space-x-4 mb-3">
+            <span class="text-3xl">😐</span>
+            <span
+              id="neutral-count"
+              class="text-2xl font-bold text-gray-600 mood-count"
+              >0</span
+            >
+          </div>
+          <div class="flex items-center space-x-4 mb-3">
+            <span class="text-3xl">😞</span>
+            <span
+              id="sad-count"
+              class="text-2xl font-bold text-red-600 mood-count"
+              >0</span
+            >
+          </div>
+        </div>
+
+        <!-- Mood Log Section -->
+        <div
+          id="mood-log-container"
+          class="bg-gray-50 p-5 rounded-xl shadow-inner"
+        >
+          <h3 class="text-lg font-semibold text-gray-700 mb-3">Mood Log</h3>
+          <div id="mood-log" class="space-y-4 max-h-60 overflow-y-auto pr-2">
+            <!-- Log entries will be added here dynamically -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Custom Modal/Message Box -->
+    <div
+      id="message-modal"
+      class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center p-4"
+    >
+      <div class="bg-white p-6 rounded-lg shadow-lg max-w-sm w-full">
+        <h4 id="message-title" class="text-lg font-semibold mb-2"></h4>
+        <p id="message-text" class="text-gray-600 mb-4"></p>
+        <button
+          id="message-ok-button"
+          class="w-full bg-blue-500 text-white py-2 rounded-lg hover:bg-blue-600"
+        >
+          OK
+        </button>
+      </div>
+    </div>
+
+    <script>
+      const MOOD_STORAGE_KEY = "mood_logger_data";
+
+      const messageModal = document.getElementById("message-modal");
+      const messageTitle = document.getElementById("message-title");
+      const messageText = document.getElementById("message-text");
+      const messageOkButton = document.getElementById("message-ok-button");
+
+      const moodSelector = document.getElementById("mood-selector");
+      const moodLogElement = document.getElementById("mood-log");
+      const happyCountElement = document.getElementById("happy-count");
+      const neutralCountElement = document.getElementById("neutral-count");
+      const sadCountElement = document.getElementById("sad-count");
+
+      const moodEmojis = {
+        Happy: "😊",
+        Neutral: "😐",
+        Sad: "😞",
+      };
+
+      // Hide the message box when the OK button is clicked
+      messageOkButton.addEventListener("click", () => {
+        messageModal.classList.add("hidden");
+      });
+
+      /**
+       * Shows a custom modal message box.
+       * @param {string} title - The title of the message.
+       * @param {string} message - The message content.
+       */
+      function showMessage(title, message) {
+        messageTitle.textContent = title;
+        messageText.textContent = message;
+        messageModal.classList.remove("hidden");
+      }
+
+      /**
+       * Loads mood entries from local storage.
+       * @returns {Array} An array of mood objects.
+       */
+      function loadMoods() {
+        try {
+          const storedData = localStorage.getItem(MOOD_STORAGE_KEY);
+          return storedData ? JSON.parse(storedData) : [];
+        } catch (error) {
+          console.error("Error loading from local storage:", error);
+          showMessage("Load Error", "Failed to load previous mood data.");
+          return [];
+        }
+      }
+
+      /**
+       * Saves mood entries to local storage.
+       * @param {Array} moods - The array of mood objects to save.
+       */
+      function saveMoods(moods) {
+        try {
+          localStorage.setItem(MOOD_STORAGE_KEY, JSON.stringify(moods));
+        } catch (error) {
+          console.error("Error saving to local storage:", error);
+          showMessage("Save Error", "Failed to save mood data.");
+        }
+      }
+
+      moodSelector.addEventListener("click", (event) => {
+        const button = event.target.closest("button");
+        if (button) {
+          const mood = button.dataset.mood;
+          logMood(mood);
+        }
+      });
+
+      /**
+       * Logs a mood entry and updates local storage.
+       * @param {string} mood - The mood to be logged.
+       */
+      function logMood(mood) {
+        const moods = loadMoods();
+        const newMoodEntry = {
+          mood: mood,
+          timestamp: new Date().toISOString(), // Use ISO string for consistent saving/loading
+        };
+        moods.unshift(newMoodEntry); // Add to the beginning for reverse chronological order
+        saveMoods(moods);
+        renderApp();
+      }
+
+      /**
+       * Renders the full app UI: mood log and stats.
+       */
+      function renderApp() {
+        const moods = loadMoods();
+        renderMoodLog(moods);
+        updateMoodStats(moods);
+      }
+
+      /**
+       * Renders the mood log list.
+       * @param {Array} moods - An array of mood objects.
+       */
+      function renderMoodLog(moods) {
+        moodLogElement.innerHTML = "";
+
+        // Sort moods by timestamp in descending order before rendering
+        const sortedMoods = moods.sort(
+          (a, b) => new Date(b.timestamp) - new Date(a.timestamp)
+        );
+
+        const moodsByDay = sortedMoods.reduce((acc, mood) => {
+          const date = new Date(mood.timestamp).toLocaleDateString();
+          if (!acc[date]) {
+            acc[date] = [];
+          }
+          acc[date].push(mood);
+          return acc;
+        }, {});
+
+        for (const date in moodsByDay) {
+          const dayHeader = document.createElement("h4");
+          dayHeader.textContent = date;
+          dayHeader.className =
+            "text-md font-medium text-gray-500 mt-4 mb-2 first:mt-0";
+          moodLogElement.appendChild(dayHeader);
+
+          moodsByDay[date].forEach((mood) => {
+            const logItem = document.createElement("div");
+            logItem.className =
+              "flex items-center space-x-3 bg-white p-3 rounded-lg shadow-sm fade-in";
+            const moodDate = new Date(mood.timestamp);
+            logItem.innerHTML = `
+                        <span class="text-2xl">${moodEmojis[mood.mood]}</span>
+                        <div class="flex-1">
+                            <p class="text-sm font-semibold text-gray-700">${
+                              mood.mood
+                            }</p>
+                            <p class="text-xs text-gray-400">${moodDate.toLocaleTimeString()}</p>
+                        </div>
+                    `;
+            moodLogElement.appendChild(logItem);
+          });
+        }
+      }
+
+      /**
+       * Updates the mood statistics display.
+       * @param {Array} moods - An array of mood objects.
+       */
+      function updateMoodStats(moods) {
+        const counts = moods.reduce((acc, mood) => {
+          acc[mood.mood] = (acc[mood.mood] || 0) + 1;
+          return acc;
+        }, {});
+
+        happyCountElement.textContent = counts.Happy || 0;
+        neutralCountElement.textContent = counts.Neutral || 0;
+        sadCountElement.textContent = counts.Sad || 0;
+      }
+
+      // Initialize the app on page load
+      window.onload = renderApp;
+    </script>
+  </body>
+</html>
